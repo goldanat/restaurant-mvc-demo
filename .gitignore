@@ -1,0 +1,9 @@
+# מסד הנתונים נבנה מחדש בכל הפעלה של app.py / app_flask.py / cli.py --demo
+restaurant.db
+
+# פייתון
+__pycache__/
+*.py[cod]
+
+# מערכת הפעלה
+.DS_Store

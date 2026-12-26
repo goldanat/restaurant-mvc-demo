@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ניהול הזמנות — הדגמה</title>
+<style>
+  :root{
+    --navy:#1B1F3B; --ink:#242943; --card:#F2F4F9; --card2:#E7EBF4;
+    --accent:#FF6B35; --teal:#00A0A8; --muted:#6B7280; --red:#C0392B;
+    --stroke:#D4D9E6;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:#EDF0F7; color:var(--ink);
+    font:15px/1.5 "Arial","Helvetica Neue",sans-serif;
+  }
+  header{
+    background:var(--navy); color:#fff; padding:14px 22px;
+    display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+  }
+  header h1{font-size:18px; margin:0; font-weight:bold}
+  header .sub{font-size:13px; color:#A9B0C7}
+  header button{margin-inline-start:auto}
+  .wrap{
+    max-width:1180px; margin:18px auto; padding:0 16px;
+    display:grid; grid-template-columns:300px 1fr; gap:16px;
+    align-items:start;
+  }
+  @media (max-width:860px){ .wrap{grid-template-columns:1fr} }
+  .panel{
+    background:#fff; border:1px solid var(--stroke); border-radius:8px;
+    overflow:hidden;
+  }
+  .panel > h2{
+    margin:0; background:var(--navy); color:#fff; font-size:14px;
+    padding:9px 14px; font-weight:bold;
+  }
+  .panel .body{padding:14px}
+  .tablebtn{
+    display:flex; align-items:center; gap:10px; width:100%;
+    border:1px solid var(--stroke); background:var(--card);
+    border-radius:6px; padding:10px 12px; margin-bottom:8px;
+    font:inherit; cursor:pointer; text-align:right;
+  }
+  .tablebtn:hover{border-color:var(--accent)}
+  .tablebtn .dot{width:9px;height:9px;border-radius:50%;background:var(--teal)}
+  .tablebtn.busy .dot{background:var(--accent)}
+  .tablebtn small{color:var(--muted); margin-inline-start:auto}
+  button{
+    font:inherit; cursor:pointer; border:0; border-radius:6px;
+    padding:9px 16px; background:var(--card2); color:var(--ink);
+  }
+  button.primary{background:var(--teal); color:#fff; font-weight:bold}
+  button.warn{background:var(--accent); color:#fff; font-weight:bold}
+  button.ghost{background:transparent; border:1px solid var(--stroke)}
+  button:disabled{opacity:.42; cursor:not-allowed}
+  select{font:inherit; padding:9px 10px; border:1px solid var(--stroke);
+    border-radius:6px; background:#fff; min-width:0}
+  input[type=number]{font:inherit; padding:9px; width:68px;
+    border:1px solid var(--stroke); border-radius:6px}
+
+  .ordhead{
+    display:flex; align-items:baseline; gap:12px; flex-wrap:wrap;
+    padding-bottom:12px; border-bottom:1px solid var(--stroke);
+  }
+  .ordhead strong{font-size:17px; color:var(--navy)}
+  .state{
+    background:#FFF1EA; border:1px solid var(--accent); color:var(--accent);
+    border-radius:20px; padding:3px 13px; font-size:13px; font-weight:bold;
+  }
+  table{width:100%; border-collapse:collapse; margin:12px 0}
+  th,td{text-align:right; padding:8px 10px; font-size:14px}
+  th{color:var(--muted); font-weight:normal; font-size:12.5px;
+     border-bottom:1px solid var(--stroke)}
+  tbody tr:nth-child(even){background:var(--card)}
+  td.num{text-align:left; direction:ltr; font-variant-numeric:tabular-nums}
+  .totrow{
+    display:flex; justify-content:space-between; align-items:center;
+    background:var(--card2); border-radius:6px; padding:11px 14px;
+    font-weight:bold; color:var(--navy); margin-top:4px;
+  }
+  .totrow span.num{direction:ltr; font-size:17px}
+  .addrow{display:flex; gap:8px; margin-top:14px; flex-wrap:wrap}
+  .addrow select{flex:1}
+  .msg{
+    border-radius:6px; padding:10px 13px; margin-top:12px; font-size:14px;
+    display:none;
+  }
+  .msg.ok{display:block; background:#EAF7F3; border:1px solid var(--teal);
+          color:#0A5C58}
+  .msg.bad{display:block; background:#FDF0F0; border:1px solid var(--red);
+           color:var(--red)}
+  .empty{color:var(--muted); padding:20px 0; text-align:center}
+  .actions{display:flex; gap:8px; margin-top:16px; flex-wrap:wrap;
+    padding-top:14px; border-top:1px solid var(--stroke)}
+  .why{
+    background:var(--navy); color:#fff; border-radius:8px; padding:13px 16px;
+    margin-top:16px; font-size:13.5px; line-height:1.6;
+  }
+  .why b{color:#7FE3DF}
+  .why code{
+    direction:ltr; display:inline-block; font-family:"Courier New",monospace;
+    background:rgba(255,255,255,.12); padding:1px 6px; border-radius:4px;
+  }
+  .paybar{display:flex; gap:8px; align-items:center; flex-wrap:wrap;
+    background:#FFF8F4; border:1px solid var(--accent); border-radius:6px;
+    padding:12px 14px; margin-top:14px}
+  .paybar .lbl{font-size:13.5px; color:var(--ink)}
+  .flow{font-size:12.5px; color:var(--muted); margin-top:10px; line-height:1.7}
+  .flow b{color:var(--navy)}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>מערכת ניהול הזמנות — מסעדה</h1>
+  <span class="sub">ההדגמה של שיעור 11 · נבנתה מהתרשימים של שיעורים 6–10</span>
+  <button class="ghost" style="color:#fff;border-color:#4A5168"
+          onclick="reset()">אפס את ההדגמה</button>
+</header>
+
+<div class="wrap">
+
+  <!-- ============ תרחיש 1: פתיחת הזמנה לשולחן ============ -->
+  <div class="panel">
+    <h2>שולחנות — פתיחת הזמנה</h2>
+    <div class="body">
+      <div id="tables"></div>
+      <div class="flow">
+        <b>תרחיש 1 · פתיחת הזמנה לשולחן</b><br>
+        תנאי קדם: השולחן פנוי.<br>
+        תנאי סיום: השולחן תפוס, ההזמנה פתוחה.
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ תרחישים 2–3 ============ -->
+  <div class="panel">
+    <h2>ההזמנה</h2>
+    <div class="body" id="order">
+      <div class="empty">בחרו שולחן פנוי כדי לפתוח הזמנה.</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+let S = null;          // כל המצב שמגיע מהשרת
+let current = null;    // מספר ההזמנה שמוצגת
+let lastMsg = null;    // ההודעה האחרונה, כדי להציג אותה אחרי רענון
+
+const ILS = n => n.toFixed(2) + ' ₪';
+
+async function call(path, body){
+  const r = await fetch(path, {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify(body || {})
+  });
+  return r.json();
+}
+
+async function load(){
+  const r = await fetch('/api/state');
+  S = await r.json();
+  // אם ההזמנה שהוצגה נסגרה או בוטלה — נשארים עליה כדי שיראו את התוצאה
+  if (current === null) {
+    const live = S.orders.find(o => !o.locked);
+    if (live) current = live.order_id;
+  }
+  render();
+}
+
+function render(){
+  renderTables();
+  renderOrder();
+}
+
+function renderTables(){
+  const host = document.getElementById('tables');
+  host.innerHTML = '';
+  S.tables.forEach(t => {
+    const busy = t.status === 'occupied';
+    const ord = S.orders.find(o => o.table_id === t.table_id && !o.locked);
+    const b = document.createElement('button');
+    b.className = 'tablebtn' + (busy ? ' busy' : '');
+    b.innerHTML = '<span class="dot"></span>'
+      + '<span>שולחן ' + t.table_id + '</span>'
+      + '<small>' + (busy ? 'הזמנה ' + (ord ? ord.order_id : '—')
+                          : t.seats + ' מקומות · פנוי') + '</small>';
+    b.onclick = () => busy
+      ? (current = ord ? ord.order_id : null, lastMsg = null, render())
+      : openOrder(t.table_id);
+    host.appendChild(b);
+  });
+}
+
+function renderOrder(){
+  const host = document.getElementById('order');
+  const o = S.orders.find(x => x.order_id === current);
+
+  if (!o){
+    host.innerHTML = '<div class="empty">בחרו שולחן פנוי כדי לפתוח הזמנה.</div>';
+    return;
+  }
+
+  const rows = o.lines.length
+    ? o.lines.map(l =>
+        '<tr><td>' + l.name + '</td>'
+        + '<td class="num">' + l.qty + '</td>'
+        + '<td class="num">' + ILS(l.price) + '</td></tr>').join('')
+    : '<tr><td colspan="3" class="empty">ההזמנה פתוחה וריקה — '
+      + 'וזה מצב עקבי לגמרי.</td></tr>';
+
+  const opts = S.dishes.map(d =>
+    '<option value="' + d.dish_id + '">' + d.name + ' · ' + ILS(d.price)
+    + (d.available ? '' : '  (אזל)') + '</option>').join('');
+
+  const canAdd  = !o.locked;
+  const canBill = o.allowed.includes('awaiting_payment');
+  const canPay  = o.status === 'awaiting_payment';
+  const canCncl = o.allowed.includes('cancelled');
+
+  host.innerHTML =
+    '<div class="ordhead">'
+      + '<strong>הזמנה ' + o.order_id + '</strong>'
+      + '<span>שולחן ' + o.table_id + '</span>'
+      + '<span class="state">' + o.status_he + '</span>'
+    + '</div>'
+
+    + '<table><thead><tr><th>מנה</th><th>כמות</th><th>מחיר</th></tr></thead>'
+    + '<tbody>' + rows + '</tbody></table>'
+
+    + '<div class="totrow"><span>סה״כ לתשלום</span>'
+      + '<span class="num">' + ILS(o.total) + '</span></div>'
+
+    + '<div class="addrow">'
+      + '<select id="dish" ' + (canAdd ? '' : 'disabled') + '>' + opts + '</select>'
+      + '<input type="number" id="qty" value="1" min="1" '
+        + (canAdd ? '' : 'disabled') + '>'
+      + '<button class="primary" onclick="addLine()" '
+        + (canAdd ? '' : 'disabled') + '>הוסף</button>'
+    + '</div>'
+
+    + '<div id="msg" class="msg"></div>'
+
+    + (canPay ? paybar() : '')
+
+    + '<div class="actions">'
+      + '<button onclick="serve()" '
+        + (o.allowed.includes('served') ? '' : 'disabled') + '>סמן כהוגשה</button>'
+      + '<button class="warn" onclick="bill()" '
+        + (canBill ? '' : 'disabled') + '>בקש חשבון</button>'
+      + '<button class="ghost" onclick="cancel()" '
+        + (canCncl ? '' : 'disabled') + '>בטל הזמנה</button>'
+    + '</div>'
+
+    + '<div class="why">'
+      + 'המצב הנוכחי: <b>' + o.status_he + '</b>. '
+      + 'המעברים שמותרים ממנו: <b>'
+      + (o.allowed.length
+          ? o.allowed.map(s => S.states[s]).join(' · ')
+          : 'אין — זה מצב סיום') + '</b>.<br>'
+      + 'הכפתורים הכבויים אינם מעוצבים כך סתם: הם המעברים שלא צוירו '
+      + 'בתרשים המצבים של שיעור 9. הבדיקה עצמה יושבת בתוך '
+      + '<code>Order._go()</code> שבקובץ <code>app.py</code>, ולא ב-HTML — '
+      + 'המסך רק משקף אותה.'
+    + '</div>';
+
+  if (lastMsg) showMsg(lastMsg.ok, lastMsg.message, lastMsg.forbidden);
+}
+
+function paybar(){
+  return '<div class="paybar">'
+    + '<span class="lbl">סליקה:</span>'
+    + '<select id="method">'
+      + '<option value="card">כרטיס אשראי</option>'
+      + '<option value="cash">מזומן</option>'
+    + '</select>'
+    + '<select id="sim">'
+      + '<option value="approve">הסליקה תאשר</option>'
+      + '<option value="decline">הסליקה תדחה</option>'
+    + '</select>'
+    + '<button class="primary" onclick="pay()">שלם</button>'
+    + '</div>';
+}
+
+function showMsg(ok, text, forbidden){
+  const el = document.getElementById('msg');
+  if (!el) return;
+  el.className = 'msg ' + (ok ? 'ok' : 'bad');
+  el.textContent = (forbidden ? '⛔ ' : '') + text;
+}
+
+function after(res){
+  lastMsg = res;
+  return load();
+}
+
+async function openOrder(table_id){
+  const res = await call('/api/open', {table_id});
+  if (res.ok) current = res.order_id;
+  return after(res);
+}
+
+async function addLine(){
+  const dish_id = +document.getElementById('dish').value;
+  const qty = +document.getElementById('qty').value || 1;
+  return after(await call('/api/add', {order_id: current, dish_id, qty}));
+}
+
+async function serve(){
+  return after(await call('/api/serve', {order_id: current}));
+}
+
+async function bill(){
+  return after(await call('/api/bill', {order_id: current}));
+}
+
+async function pay(){
+  const method = document.getElementById('method').value;
+  const simulate = document.getElementById('sim').value;
+  return after(await call('/api/pay', {order_id: current, method, simulate}));
+}
+
+async function cancel(){
+  return after(await call('/api/cancel', {order_id: current}));
+}
+
+async function reset(){
+  await call('/api/reset', {});
+  current = null; lastMsg = null;
+  return load();
+}
+
+load();
+</script>
+</body>
+</html>

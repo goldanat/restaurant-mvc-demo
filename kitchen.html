@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מסך מטבח — הדגמה</title>
+
+<!--
+  ===================================================================
+    kitchen.html — View שלישית לאותה מערכת בדיוק
+  ===================================================================
+
+  זהו מסך המטבח: מה שהשף רואה על מסך תלוי מעל עמדת העבודה.
+
+  הנקודה שבגללה הקובץ הזה קיים:
+
+    · model.py   — לא שונה. אף שורה.
+    · app.py     — לא שונה. אף שורה.
+    · schema.sql — לא שונה.
+
+  המסך הזה פשוט נוסף לתיקייה, והשרת מגיש אותו. הוא מדבר עם
+  אותן שתי כתובות שהמסך של המלצר מדבר איתן: /api/state ו-/api/serve.
+
+  ושימו לב *למה* לא היה צריך לשנות כלום, כי זה לא מובן מאליו:
+  הבקר חייב להכיר כל פעולה שמסך כלשהו משתמש בה. כאן לא נדרשה
+  אף פעולה חדשה — „הגשה” כבר הייתה קיימת, כי היא פעולה על
+  ההזמנה שנגזרה מתרשים הרצף ומתרשים המצבים, ולמסך המלצר כבר
+  היה כפתור „סמן כהוגשה”.
+
+  לוּ המטבח היה דורש פעולה שלא קיימת — למשל „סמן מנה בודדת
+  כמוכנה” — היה צריך להוסיף אותה. ואז השאלה המעניינת היא איפה:
+  התשובה היא במודל, ולא במסך. הבקר רק היה חושף אותה.
+
+  ושימו לב מה *אין* כאן: אין מחירים, אין סה״כ לתשלום, ואין כפתור
+  תשלום. למטבח לא אכפת מכסף — אכפת לו מה לבשל ולאיזה שולחן.
+  זו אותה מערכת, אותם נתונים, קהל אחר, ולכן מסך אחר לגמרי.
+
+  וההפך גם נכון: המטבח לא *יכול* לעשות משהו שהמודל אוסר. כפתור
+  „הוגש” נעלם כשהמעבר אינו מותר — וההחלטה הזאת מגיעה מ-allowed,
+  כלומר מטבלת המעברים שבמודל. המסך לא מחליט, הוא משקף.
+-->
+
+<style>
+  :root{
+    --bg:#11131C; --panel:#1B1F2E; --line:#2B3142;
+    --hot:#FF6B35; --go:#00C06B; --dim:#8A93A8; --paper:#F2F4F9;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--paper);
+    font:16px/1.45 "Arial","Helvetica Neue",sans-serif;
+  }
+  header{
+    display:flex; align-items:baseline; gap:16px; flex-wrap:wrap;
+    padding:16px 26px; border-bottom:2px solid var(--line);
+  }
+  header h1{margin:0; font-size:26px; letter-spacing:.5px}
+  header .sub{color:var(--dim); font-size:14px}
+  header .clock{margin-inline-start:auto; font-size:22px; color:var(--hot)}
+
+  .wrap{padding:22px 26px 40px}
+  .grid{display:grid; gap:18px;
+        grid-template-columns:repeat(auto-fill,minmax(290px,1fr))}
+
+  .ticket{
+    background:var(--panel); border:1px solid var(--line);
+    border-top:5px solid var(--hot); border-radius:10px; padding:16px 18px;
+  }
+  .ticket.ready{border-top-color:var(--go)}
+  .ticket h2{
+    margin:0 0 2px; font-size:30px; font-weight:700; letter-spacing:.5px;
+  }
+  .ticket .meta{color:var(--dim); font-size:14px; margin-bottom:12px}
+
+  ul{list-style:none; margin:0 0 14px; padding:0}
+  li{
+    display:flex; align-items:baseline; gap:12px;
+    padding:9px 0; border-bottom:1px dashed var(--line); font-size:20px;
+  }
+  li:last-child{border-bottom:0}
+  .qty{
+    flex:0 0 46px; text-align:center; font-weight:700; font-size:22px;
+    color:var(--hot); background:#2A2033; border-radius:6px; padding:2px 0;
+  }
+
+  .state{
+    display:inline-block; font-size:13px; padding:3px 11px;
+    border-radius:999px; border:1px solid var(--line); color:var(--dim);
+  }
+  button{
+    width:100%; margin-top:6px; padding:13px; font-size:18px;
+    font-weight:700; font-family:inherit; cursor:pointer;
+    background:var(--go); color:#06251A; border:0; border-radius:8px;
+  }
+  .none{color:var(--dim); padding:40px 0; font-size:18px}
+  footer{
+    margin-top:30px; padding-top:16px; border-top:1px solid var(--line);
+    color:var(--dim); font-size:13.5px; line-height:1.7;
+  }
+  code{background:#000; padding:1px 6px; border-radius:4px; color:#C8D2E8}
+</style>
+</head>
+
+<body>
+<header>
+  <h1>מטבח</h1>
+  <span class="sub">אותה מערכת · מסך אחר · <code>kitchen.html</code></span>
+  <span class="clock" id="clock"></span>
+</header>
+
+<div class="wrap">
+  <div class="grid" id="grid"></div>
+
+  <footer>
+    המסך הזה משתמש רק בשתי פעולות שכבר היו קיימות בשביל מסך המלצר:
+    <code>/api/state</code> ו־<code>/api/serve</code>. לכן לא היה
+    צריך לשנות שורה אחת ב־<code>model.py</code> או ב־<code>app.py</code>.<br>
+    לוּ היה דורש פעולה חדשה — היה צריך להוסיף אותה, ומקומה במודל.<br>
+    אין בו מחירים ואין בו תשלום — למטבח זה לא רלוונטי. אותם נתונים,
+    קהל אחר, מסך אחר.
+  </footer>
+</div>
+
+<script>
+// ---------------------------------------------------------------
+//  אותן שתי קריאות שהמסך השני משתמש בהן. שום דבר חדש בצד השרת.
+// ---------------------------------------------------------------
+async function load(){
+  const r = await fetch('/api/state');
+  return await r.json();
+}
+
+async function serve(order_id){
+  await fetch('/api/serve', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({order_id})
+  });
+  draw();
+}
+
+function esc(s){
+  return String(s).replace(/[&<>"]/g, c => (
+    {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+}
+
+async function draw(){
+  const d = await load();
+  const grid = document.getElementById('grid');
+
+  // המטבח מתעניין רק בהזמנות שעוד לא הוגשו ולא נסגרו.
+  // זו החלטת *תצוגה* — ולכן מותר לה לשבת כאן.
+  const live = (d.orders || []).filter(
+    o => ['open','in_prep'].includes(o.status) && o.lines.length);
+
+  if (!live.length){
+    grid.innerHTML = '<div class="none">אין הזמנות ממתינות.</div>';
+    return;
+  }
+
+  grid.innerHTML = live.map(o => {
+    const lines = o.lines.map(l =>
+      `<li><span class="qty">${l.qty}</span><span>${esc(l.name)}</span></li>`
+    ).join('');
+
+    // הכפתור מופיע רק אם המעבר מותר — והרשימה הזאת מגיעה מהמודל,
+    // כלומר מתרשים המצבים של שיעור 9. המסך לא מחליט מה מותר.
+    const canServe = (o.allowed || []).includes('served');
+    const btn = canServe
+      ? `<button onclick="serve(${o.order_id})">הוגש</button>`
+      : '';
+
+    return `
+      <div class="ticket${canServe ? ' ready' : ''}">
+        <h2>שולחן ${o.table_id}</h2>
+        <div class="meta">
+          הזמנה ${o.order_id} ·
+          <span class="state">${esc(o.status_he)}</span>
+        </div>
+        <ul>${lines}</ul>
+        ${btn}
+      </div>`;
+  }).join('');
+}
+
+function tick(){
+  const n = new Date();
+  document.getElementById('clock').textContent =
+    String(n.getHours()).padStart(2,'0') + ':' +
+    String(n.getMinutes()).padStart(2,'0');
+}
+
+tick();
+setInterval(tick, 10000);
+draw();
+setInterval(draw, 3000);   // מסך מטבח מתרענן לבד
+</script>
+</body>
+</html>
