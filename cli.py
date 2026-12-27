@@ -35,6 +35,7 @@ cli.py — View שנייה לאותה מערכת בדיוק.
 להראות בכיתה.
 """
 
+import os
 import sys
 
 import model
@@ -193,6 +194,12 @@ def ask_int(prompt):
 
 
 def interactive():
+    # אם עוד אין מסד נתונים (הרצה ראשונה, או אחרי שמחקו את restaurant.db),
+    # בונים אותו כאן. שלא כמו demo(), המצב האינטראקטיבי לא מאפס קובץ קיים —
+    # מי שרוצה להתחיל נקי מוחק את restaurant.db או מריץ --demo.
+    if not os.path.exists(model.DB_PATH):
+        model.build_db()
+
     conn = model.connect()
     try:
         show_state(conn)
